@@ -7,8 +7,10 @@ import com.penjanje.backend.dto.impl.StavkaPorudzbineDto;
 import com.penjanje.backend.NaruciRequest;
 import com.penjanje.backend.entity.impl.Porudzbina;
 import com.penjanje.backend.mapper.impl.PorudzbinaMapper;
+import com.penjanje.backend.service.KorisnikService;
 import com.penjanje.backend.service.PorudzbinaService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -22,6 +24,9 @@ public class PorudzbinaController {
 
     @Autowired
     private PorudzbinaService porudzbinaService;
+
+    @Autowired
+    private KorisnikService korisnikService;
 
     private PorudzbinaMapper mapper = new PorudzbinaMapper();
 
@@ -61,19 +66,32 @@ public ResponseEntity<?> save(@RequestBody PorudzbinaDto dto) {
     }
     
     @GetMapping("/korisnik/{korisnikId}")
-    public List<PorudzbinaDto> getByKorisnik(@PathVariable Long korisnikId) {
+    public ResponseEntity<?> getByKorisnik(@PathVariable Long korisnikId, Authentication auth) {
+    // kupac vidi samo svoje porudzbine, admin vidi svacije
+    Korisnik prijavljen = korisnikService.findByUsername(auth.getName());
+    if (!"ADMIN".equals(prijavljen.getUloga()) && !prijavljen.getKorisnikID().equals(korisnikId)) {
+        return ResponseEntity.status(403).body("Nemate pristup tudjim porudzbinama.");
+    }
+
     Korisnik k = new Korisnik();
     k.setKorisnikID(korisnikId);
-    return porudzbinaService.findByKorisnik(k)
+    return ResponseEntity.ok(porudzbinaService.findByKorisnik(k)
         .stream()
         .map(p -> mapper.toDto(p))
-        .collect(Collectors.toList());
+        .collect(Collectors.toList()));
 }
     
 @PostMapping("/naruci")
-public ResponseEntity<?> naruci(@RequestBody NaruciRequest request) {
+public ResponseEntity<?> naruci(@RequestBody NaruciRequest request, Authentication auth) {
+    if (request.getPorudzbina() == null || request.getStavke() == null || request.getStavke().isEmpty()) {
+        return ResponseEntity.badRequest().body("Porudzbina mora da ima bar jednu stavku.");
+    }
     try {
         Porudzbina porudzbina = mapper.toEntity(request.getPorudzbina());
+        // kupac je uvek prijavljeni korisnik, a ID se ne prihvata od klijenta
+        porudzbina.setPorudzbinalD(null);
+        porudzbina.setKorisnik(korisnikService.findByUsername(auth.getName()));
+        porudzbina.setStatusPorudzbine("NOVA");
         StavkaPorudzbineMapper stavkaMapper = new StavkaPorudzbineMapper();
         List<StavkaPorudzbine> stavke = request.getStavke().stream()
             .map(s -> stavkaMapper.toEntity(s))
@@ -81,6 +99,8 @@ public ResponseEntity<?> naruci(@RequestBody NaruciRequest request) {
         
         Porudzbina sacuvana = porudzbinaService.saveWithStavke(porudzbina, stavke);
         return ResponseEntity.ok(mapper.toDto(sacuvana));
+    } catch (IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(e.getMessage());
     } catch (Exception e) {
         e.printStackTrace();
         return ResponseEntity.status(500).body("Porudzbina nije mogla da bude sacuvana: " + e.getMessage());
