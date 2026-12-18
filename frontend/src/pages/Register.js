@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { korisnikApi } from "../services/api";
+import { authApi } from "../services/api";
 
 function Register() {
   const [form, setForm] = useState({
@@ -9,7 +9,6 @@ function Register() {
     ime: "",
     prezime: "",
     adresa: "",
-    uloga: "KORISNIK",
   });
 
   const handleChange = (e) =>
@@ -17,11 +16,11 @@ function Register() {
 
   const handleRegister = async () => {
     try {
-      await korisnikApi.save(form);
+      await authApi.register(form);
       alert("Uspešno ste se registrovali!");
       window.location.href = "/login";
     } catch (error) {
-      console.error("Greška:", error);
+      alert(error.response?.data?.error || "Registracija nije uspela!");
     }
   };
 

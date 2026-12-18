@@ -5,11 +5,12 @@ Full-stack web application for managing climbing equipment stores: products, sto
 ## Features
 
 - **Product catalog** with search, prices and discounts per store
-- **Shopping cart** and ordering, with the order total calculated on the server
+- **Shopping cart** and ordering, with prices and the order total taken from the server
 - **Order history** for the logged-in customer
 - **Store list** with address, contact and working hours
 - **Admin panel** for adding, editing and deleting products, stores and stock
-- **JWT login**: every endpoint except login requires a valid token
+- **Registration and JWT login**, with passwords hashed using BCrypt
+- **Role-based access**: customers can browse and order, only admins can change data
 
 ## Tech stack
 
@@ -50,19 +51,7 @@ cd backend
 
 On Windows use `.\mvnw.cmd spring-boot:run`. The API runs at `http://localhost:8080`.
 
-### 3. First admin account
-
-The database starts empty, so add an admin user after the first backend start:
-
-```sql
-USE penjanje;
-INSERT INTO korisnik (username, password, email, ime, prezime, adresa, uloga)
-VALUES ('admin', 'admin123', 'admin@example.com', 'Admin', 'Admin', 'Beograd', 'ADMIN');
-```
-
-This account is for local development only.
-
-### 4. Frontend
+### 3. Frontend
 
 ```bash
 cd frontend
@@ -72,12 +61,23 @@ npm start
 
 The app opens at `http://localhost:3000`.
 
+### 4. First admin account
+
+New accounts always get the customer role. Register a user in the app and then make it an admin in the database:
+
+```sql
+UPDATE penjanje.korisnik SET uloga = 'ADMIN' WHERE username = 'your_username';
+```
+
+Log in again to see the admin panel.
+
 ## API overview
 
-All routes start with `/api`. Send the token from login in the `Authorization: Bearer <token>` header.
+All routes start with `/api`. Except for `/auth`, every route needs the token from login in the `Authorization: Bearer <token>` header. Customers can read products, stores and stock, place orders and see their own orders. Everything else requires the admin role.
 
 | Route              | Purpose                                                    |
 |--------------------|------------------------------------------------------------|
+| `/auth/register`   | Create a customer account                                  |
 | `/auth/login`      | Log in and get a JWT token                                 |
 | `/proizvodi`       | Products (CRUD, search with `/pretraga?naziv=`)            |
 | `/radnje`          | Stores (CRUD)                                              |

@@ -59,6 +59,7 @@ export const radnjaProizvodApi = {
 export const authApi = {
   login: (username, password) =>
     api.post("/auth/login", { username, password }),
+  register: (korisnik) => api.post("/auth/register", korisnik),
 };
 
 export const stavkaApi = {
